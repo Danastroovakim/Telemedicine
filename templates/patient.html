@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кабинет Пациента | Телемед</title>
+  <style>
+    :root {
+      --primary: #059669;
+      --primary-hover: #047857;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --border: #e2e8f0;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .badge {
+      background: #d1fae5;
+      color: #065f46;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .join-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .input-code {
+      font-family: monospace;
+      font-size: 18px;
+      text-transform: uppercase;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 140px;
+      text-align: center;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .input-code:focus {
+      outline: 2px solid var(--primary);
+    }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      margin-right: 6px;
+    }
+    .status-dot.active { background: var(--success); }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 768px) { .video-grid { grid-template-columns: 1fr; } }
+    .video-box {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .label {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.65);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      backdrop-filter: blur(2px);
+    }
+
+    /* Монитор уровня звука и отладки */
+    .meter-container {
+      flex: 1;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .meter-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--success);
+      transition: width 0.08s ease-out;
+    }
+    .debug-box {
+      margin-top: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #334155;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      word-break: break-word;
+    }
+    .ai-badge {
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ecfdf5;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h2>👤 Приём Врача</h2>
+    <span class="badge">Пациент</span>
+  </header>
+
+  <div class="card join-bar">
+    <input type="text" id="inputCode" class="input-code" placeholder="КОД" maxlength="6">
+    <button class="btn" id="btnJoin" onclick="joinSession()">Войти</button>
+
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+      <span class="ai-badge" id="aiStatus" style="display:none;">
+        📷 Видео: 1 кадр/с | 🎙️ Аудио: 5 сек
+      </span>
+      <div>
+        <span class="status-dot" id="dot"></span>
+        <span id="status">Введите код от врача</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="video-grid">
+      <div class="video-box">
+        <video id="localVideo" autoplay playsinline muted></video>
+        <div class="label">Вы (Пациент)</div>
+      </div>
+      <div class="video-box">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="label">Врач</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Отладочная панель аудио и микрофона -->
+  <div class="card">
+    <div style="display:flex; align-items:center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+      <strong style="font-size: 14px; min-width: 160px;">🎙️ Индикатор микрофона:</strong>
+      <div class="meter-container">
+        <div class="meter-fill" id="micMeter"></div>
+      </div>
+      <span id="micInfo" style="font-size: 13px; color: #64748b; min-width: 140px; text-align: right;">Ожидание...</span>
+    </div>
+    <div class="debug-box" id="audioDebugLog">
+      Статус микрофона: Не подключен. Нажмите «Войти» для запуска захвата голоса и видео.
+    </div>
+  </div>
+
+  <!-- Скрытый холст для захвата кадров -->
+  <canvas id="captureCanvas" style="display:none;"></canvas>
+
+  <script>
+    let room = null, token = null, pc = null, localStream = null, eventIndex = 0;
+    const iceQueue = [];
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    function setStatus(text, active=false) {
+      document.getElementById('status').innerText = text;
+      document.getElementById('dot').className = 'status-dot' + (active ? ' active' : '');
+    }
+
+    async function joinSession() {
+      const input = document.getElementById('inputCode');
+      room = input.value.trim().toUpperCase();
+      if (!room) return alert('Введите код комнаты!');
+
+      document.getElementById('btnJoin').disabled = true;
+      setStatus('Включение камеры и микрофона...');
+
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+        document.getElementById('localVideo').srcObject = localStream;
+      } catch (e) {
+        alert('Ошибка доступа к медиаустройствам: ' + e.message);
+        document.getElementById('btnJoin').disabled = false;
+        setStatus('Ошибка доступа к устройствам');
+        return;
+      }
+
+      setStatus('Подключение к комнате...');
+      try {
+        const res = await fetch(`/rooms/${room}/join`, { method: 'POST' });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert('Ошибка: ' + (errData.detail || 'Комната не найдена или занята!'));
+          document.getElementById('btnJoin').disabled = false;
+          setStatus('Ошибка входа');
+          return;
+        }
+
+        const data = await res.json();
+        token = data.token;
+      } catch (err) {
+        alert('Сервер недоступен: ' + err.message);
+        document.getElementById('btnJoin').disabled = false;
+        return;
+      }
+
+      setStatus('Соединение с врачом...');
+      setupWebRTC();
+      setInterval(pollEvents, 1000);
+
+      // Запуск видеоаналитики (1 кадр/с)
+      document.getElementById('aiStatus').style.display = 'inline-flex';
+      setInterval(sendFrameForAnalysis, 1000);
+
+      // Запуск захвата звука и индикации
+      startMicVisualizer();
+      startAudioRecordingLoop();
+    }
+
+    function setupWebRTC() {
+      pc = new RTCPeerConnection(rtcConfig);
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+      pc.ontrack = (event) => {
+        document.getElementById('remoteVideo').srcObject = event.streams[0];
+        setStatus('Связь установлена (P2P)', true);
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) sendSignal({ type: 'ice', candidate: event.candidate });
+      };
+    }
+
+    async function sendSignal(payload) {
+      await fetch(`/rooms/${room}/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function pollEvents() {
+      if (!token) return;
+      try {
+        const res = await fetch(`/rooms/${room}/events?after=${eventIndex}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        eventIndex = data.next_index;
+
+        for (const ev of data.events) {
+          if (ev.type === 'offer') {
+            await pc.setRemoteDescription(new RTCSessionDescription(ev.sdp));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendSignal({ type: 'answer', sdp: answer });
+
+            while (iceQueue.length) await pc.addIceCandidate(iceQueue.shift());
+          } else if (ev.type === 'ice') {
+            if (!pc.remoteDescription) iceQueue.push(new RTCIceCandidate(ev.candidate));
+            else await pc.addIceCandidate(new RTCIceCandidate(ev.candidate));
+          }
+        }
+      } catch (e) {
+        console.error('Ошибка поллинга:', e);
+      }
+    }
+
+    // Захват кадра (1 кадр в секунду) и отправка на Сервер 1 через Gateway
+    function sendFrameForAnalysis() {
+      if (!token) return;
+      const video = document.getElementById('localVideo');
+      const canvas = document.getElementById('captureCanvas');
+      if (video.videoWidth === 0) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          await fetch(`/rooms/${room}/frames`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'image/jpeg', 'Authorization': `Bearer ${token}` },
+            body: blob
+          });
+        } catch (e) {
+          console.error('Ошибка отправки кадра:', e);
+        }
+      }, 'image/jpeg', 0.6);
+    }
+
+    // Визуализация уровня громкости микрофона в реальном времени
+    function startMicVisualizer() {
+      const audioTracks = localStream.getAudioTracks();
+      if (!audioTracks.length) return;
+
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const source = audioCtx.createMediaStreamSource(new MediaStream(audioTracks));
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      const meterEl = document.getElementById('micMeter');
+      const infoEl = document.getElementById('micInfo');
+
+      setInterval(() => {
+        analyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const avg = sum / dataArray.length;
+        const percent = Math.min(100, Math.round((avg / 64) * 100));
+        meterEl.style.width = percent + '%';
+        if (percent > 60) meterEl.style.background = 'var(--danger)';
+        else if (percent > 20) meterEl.style.background = 'var(--success)';
+        else meterEl.style.background = '#94a3b8';
+
+        infoEl.innerText = percent > 5 ? `Сигнал: ${percent}% (Активен)` : 'Сигнал: Тишина / фон';
+      }, 80);
+    }
+
+    // Запись и циклическая отправка аудиосегментов по 5 секунд
+    function startAudioRecordingLoop() {
+      const audioTracks = localStream.getAudioTracks();
+      if (!audioTracks.length) return;
+      const audioStream = new MediaStream(audioTracks);
+
+      const recordSegment = () => {
+        if (!token) return;
+        let mimeType = 'audio/webm';
+        if (!MediaRecorder.isTypeSupported('audio/webm')) {
+          mimeType = '';
+        }
+        const recorder = new MediaRecorder(audioStream, mimeType ? { mimeType } : undefined);
+        const chunks = [];
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        recorder.onstop = async () => {
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          if (blob.size > 0) {
+            const sizeKb = (blob.size / 1024).toFixed(1);
+            document.getElementById('audioDebugLog').innerHTML = `⏳ Отправка сегмента ${sizeKb} КБ на Whisper...`;
+
+            try {
+              const res = await fetch(`/rooms/${room}/audio`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': blob.type || 'audio/webm',
+                  'Authorization': `Bearer ${token}`
+                },
+                body: blob
+              });
+              const info = await res.json();
+              const dbg = info.debug || {};
+
+              document.getElementById('audioDebugLog').innerHTML = `
+                <div>⏱ <b>[${info.timestamp}]</b> Размер: ${sizeKb} КБ | Статус: <b>${dbg.status || 'ok'}</b> | Пиковая амп.: <b>${dbg.max_amp ?? '—'}</b></div>
+                <div style="margin-top:4px; color:#475569;">🗣 <b>Whisper (сырой):</b> ${info.raw_text || '<i style="color:#94a3b8;">нет речи</i>'}</div>
+                <div style="margin-top:2px; color:#065f46;">🛡 <b>Ollama (очищенный):</b> ${info.sanitized_text || '<i style="color:#94a3b8;">—</i>'}</div>
+              `;
+            } catch (err) {
+              document.getElementById('audioDebugLog').innerHTML = `<span style="color:var(--danger)">❌ Ошибка отправки аудио: ${err.message}</span>`;
+            }
+          }
+        };
+
+        recorder.start();
+        setTimeout(() => {
+          if (recorder.state === 'recording') recorder.stop();
+          recordSegment();
+        }, 5000);
+      };
+
+      recordSegment();
+    }
+  </script>
+</body>
+</html>

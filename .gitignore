@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Секреты, конфиги и TLS-сертификаты
+.env
+*.pem
+*.key
+
+# Отладочные и временные файлы
+debug_last_chunk.webm
+
+# Локальные метаданные IDE и агентов
+.projectmem/
+.vscode/
+.idea/
+.DS_Store

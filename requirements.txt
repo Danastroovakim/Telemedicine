@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+httpx
+urllib3
+numpy
+opencv-python
+openai-whisper
+imageio-ffmpeg
+matplotlib
